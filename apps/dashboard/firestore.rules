@@ -1,0 +1,59 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to get the current user's dealership ID
+    function getUserDealershipId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.currentDealershipId;
+    }
+
+    // Users can read/write their own profile
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Memberships: Read own or read all in same dealership. Allow create during signup.
+    match /memberships/{membershipId} {
+      allow read: if request.auth != null && (
+        resource.data.userId == request.auth.uid ||
+        resource.data.dealershipId == getUserDealershipId()
+      );
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+    
+    // Dealerships & Subcollections
+    match /dealerships/{dealershipId} {
+      allow read: if request.auth != null && getUserDealershipId() == dealershipId;
+      allow create: if request.auth != null; // Needed for new dealership signup
+      
+      match /inventory/{vin} {
+        allow read: if request.auth != null && getUserDealershipId() == dealershipId;
+      }
+      
+      match /inventoryUploads/{uploadId} {
+        allow read: if request.auth != null && getUserDealershipId() == dealershipId;
+      }
+    }
+    
+    // Invites: Read all in same dealership
+    match /invites/{inviteId} {
+      allow read: if request.auth != null && resource.data.dealershipId == getUserDealershipId();
+    }
+
+    // Support Requests: Create own
+    match /supportRequests/{requestId} {
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Master Vehicles Collection: Read-only for authenticated users
+    match /vehicles/{vehicleId} {
+      allow read: if request.auth != null;
+    }
+
+    // Scans: Users can create scans and read/delete their own
+    match /scans/{scanId} {
+      allow read, delete: if request.auth != null && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+  }
+}

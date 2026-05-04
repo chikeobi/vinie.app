@@ -1,0 +1,24 @@
+{
+  "name": "vinie",
+  "private": true,
+  "packageManager": "pnpm@10.13.1",
+  "scripts": {
+    "dev:landing":   "turbo run dev --filter=landing",
+    "dev:dashboard": "turbo run dev --filter=dashboard",
+    "dev:mobile":    "turbo run dev --filter=mobile",
+    "dev:functions": "turbo run dev --filter=functions",
+    "build":         "turbo run build",
+    "test":          "turbo run test",
+    "deploy:functions": "cd apps/functions && firebase deploy --only functions"
+  },
+  "devDependencies": {
+    "turbo": "^2.9.8"
+  },
+  "pnpm": {
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "@types/react-dom>@types/react": "*"
+      }
+    }
+  }
+}

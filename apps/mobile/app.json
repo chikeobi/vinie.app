@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "Vinie",
+    "slug": "vinie",
+    "scheme": "vinie",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0A0A0A"
+    },
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "com.chikeobi.vinie",
+      "buildNumber": "2",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Vinie uses the camera to scan VIN barcodes.",
+        "NSPrivacyAccessedAPITypes": []
+      }
+    },
+    "android": {
+      "package": "com.chikeobi.vinie",
+      "versionCode": 2,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "@sentry/react-native/expo"
+    ],
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d277c343-7519-4042-8e13-9afe2630b115"
+      }
+    },
+    "owner": "chike.obi"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "paths": {
+      "@vinie/types": ["../../packages/types/src/index.ts"],
+      "@vinie/logic": ["../../packages/logic/src/index.ts"],
+      "@vinie/api":   ["../../packages/api/src/index.ts"],
+      "@vinie/ui":    ["../../packages/ui/src/index.ts"]
+    }
+  }
+}
