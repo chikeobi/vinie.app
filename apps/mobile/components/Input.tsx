@@ -1,69 +1,35 @@
-import { TextInput, StyleSheet, View, Text, KeyboardTypeOptions, ReturnKeyTypeOptions } from 'react-native';
+import { forwardRef } from 'react';
+import { TextInput } from 'react-native';
+import { Input as SharedInput, type InputProps as SharedInputProps, type UiTheme } from '@vinie/ui';
 import { Colors } from '@/constants/Colors';
 import { useTheme } from '@/context/ThemeContext';
-import { forwardRef } from 'react';
 
-interface InputProps {
-    placeholder: string;
-    value: string;
-    onChangeText: (text: string) => void;
-    secureTextEntry?: boolean;
-    label?: string;
-    keyboardType?: KeyboardTypeOptions;
-    returnKeyType?: ReturnKeyTypeOptions;
-    onSubmitEditing?: () => void;
-    autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
-}
+type InputProps = Omit<SharedInputProps, 'theme'>;
 
-const Input = forwardRef<TextInput, InputProps>(function Input(
-    { placeholder, value, onChangeText, secureTextEntry, label, keyboardType, returnKeyType, onSubmitEditing, autoCapitalize },
-    ref
-) {
+function useUiTheme(): UiTheme {
     const { actualTheme } = useTheme();
     const theme = Colors[actualTheme];
+    const onTint = actualTheme === 'dark' ? '#151718' : '#FFFFFF';
 
-    return (
-        <View style={styles.container}>
-            {label && <Text style={[styles.label, { color: theme.text }]}>{label}</Text>}
-            <TextInput
-                ref={ref}
-                style={[
-                    styles.input,
-                    {
-                        backgroundColor: theme.card,
-                        color: theme.text,
-                        borderColor: theme.border,
-                    },
-                ]}
-                placeholder={placeholder}
-                placeholderTextColor={theme.icon}
-                value={value}
-                onChangeText={onChangeText}
-                secureTextEntry={secureTextEntry}
-                keyboardType={keyboardType}
-                returnKeyType={returnKeyType}
-                onSubmitEditing={onSubmitEditing}
-                autoCapitalize={autoCapitalize}
-            />
-        </View>
-    );
+    return {
+        background: theme.background,
+        surface: theme.card,
+        surfaceMuted: theme.background,
+        surfaceActive: theme.text,
+        surfaceActiveForeground: theme.background,
+        border: theme.border,
+        text: theme.text,
+        textMuted: theme.icon,
+        accent: theme.tint,
+        accentForeground: onTint,
+        warning: '#B47C12',
+        shadowColor: actualTheme === 'dark' ? '#000000' : '#1C1C1E',
+    };
+}
+
+const Input = forwardRef<TextInput, InputProps>(function Input(props, ref) {
+    const theme = useUiTheme();
+    return <SharedInput ref={ref} {...props} theme={theme} />;
 });
 
 export default Input;
-
-const styles = StyleSheet.create({
-    container: {
-        marginVertical: 10,
-    },
-    label: {
-        marginBottom: 8,
-        fontSize: 14,
-        fontWeight: '500',
-    },
-    input: {
-        height: 50,
-        borderRadius: 12,
-        paddingHorizontal: 16,
-        borderWidth: 1,
-    },
-});

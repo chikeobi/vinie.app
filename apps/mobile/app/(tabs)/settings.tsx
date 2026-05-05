@@ -145,7 +145,7 @@ export default function SettingsScreen() {
                 <View style={styles.sectionContainer}>
                     <Text style={[styles.sectionHeader, { color: theme.icon }]}>DEALERSHIP</Text>
                     <View style={[styles.section, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                        {(accessBundle?.membership.role === 'admin' || accessBundle?.membership.role === 'manager') && (
+                        {accessBundle?.membership.role === 'admin' && (
                             <TouchableOpacity
                                 style={[styles.actionItem, styles.actionItemBorder, { borderBottomColor: theme.border }]}
                                 onPress={() => router.push('/team')}

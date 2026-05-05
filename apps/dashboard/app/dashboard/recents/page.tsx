@@ -1,27 +1,44 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { getRecentScans, deleteRecentScan } from '@vinie/api'
+import type { RecentVehicle } from '@vinie/types'
+import { getFirebaseDb } from '@/lib/firebase'
+import { useAuth } from '@/context/AuthContext'
 import { useCustomerMode } from '@/context/CustomerModeContext'
-import { getScannedCars, removeScannedCar, type StoredScan } from '@/lib/scannedCarsStorage'
 import PageHeader from '@/components/PageHeader'
 import VehicleCard from '@/components/VehicleCard'
 import SwipeableCard from '@/components/SwipeableCard'
 
 export default function RecentsPage() {
+  const { currentDealershipId } = useAuth()
   const { customerMode } = useCustomerMode()
-  const [vehicles, setVehicles] = useState<StoredScan[]>([])
+  const [vehicles, setVehicles] = useState<RecentVehicle[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    getScannedCars().then((v) => {
-      setVehicles(v)
+    if (!currentDealershipId) {
+      setVehicles([])
       setLoading(false)
-    })
-  }, [])
+      return
+    }
+
+    setLoading(true)
+    getRecentScans(getFirebaseDb(), currentDealershipId)
+      .then((v) => {
+        setVehicles(v.slice(0, 5))
+      })
+      .catch(() => {
+        setVehicles([])
+      })
+      .finally(() => {
+        setLoading(false)
+      })
+  }, [currentDealershipId])
 
   async function handleDelete(vin: string) {
     setVehicles((prev) => prev.filter((vehicle) => vehicle.vin !== vin))
-    await removeScannedCar(vin)
+    await deleteRecentScan(getFirebaseDb(), vin, currentDealershipId)
   }
 
   return (
@@ -49,7 +66,7 @@ export default function RecentsPage() {
                 </div>
               )
               : vehicles.map((v) => (
-                  <SwipeableCard key={v.id} onDelete={() => handleDelete(v.vin)}>
+                  <SwipeableCard key={v.vin} onDelete={() => handleDelete(v.vin)}>
                     <VehicleCard vehicle={v} scannedAt={v.scannedAt} showCustomerMode={customerMode} />
                   </SwipeableCard>
                 ))}

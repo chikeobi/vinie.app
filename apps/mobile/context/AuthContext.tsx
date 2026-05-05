@@ -11,14 +11,10 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { auth, isFirebaseConfigured, requireAuth, REMEMBER_ME_KEY } from '@/services/firebaseConfig';
 import { captureException, setMonitoringContext, setMonitoringUser } from '@/services/monitoring';
-import {
-    acceptInviteAndCreateMembership,
-    AccessBundle,
-    createDealershipWithAdmin,
-    deleteUserAccountData,
-    getAccessBundle,
-    hasActiveSubscription,
-} from '@/services/accessService';
+import type { AccessBundle } from '@vinie/types';
+import { hasActiveSubscription } from '@vinie/logic';
+import { deleteUserAccountData, getAccessBundle, completeSignup } from '@vinie/api';
+import { requireDb, requireFunctions } from '@/services/firebaseConfig';
 
 type AccessReason =
     | 'ok'
@@ -85,7 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         try {
-            const bundle = await getAccessBundle(id);
+            const bundle = await getAccessBundle(requireDb(), id);
             setAccessBundle(bundle);
             setAccessReason(getAccessReason(bundle));
             setAccessError(null);
@@ -177,23 +173,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         try {
             if (inviteCode?.trim()) {
-                await acceptInviteAndCreateMembership({
-                    userId: credential.user.uid,
-                    email,
-                    fullName,
-                    inviteCode,
-                });
+                await completeSignup(requireFunctions(), { fullName, inviteCode });
             } else {
                 if (!dealershipName?.trim()) {
                     throw new Error('Dealership name is required when creating a new account.');
                 }
-
-                await createDealershipWithAdmin({
-                    userId: credential.user.uid,
-                    email,
-                    fullName,
-                    dealershipName,
-                });
+                await completeSignup(requireFunctions(), { fullName, dealershipName });
             }
 
             await refreshAccess(credential.user.uid);
@@ -219,7 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             throw new Error('No signed-in user found.');
         }
 
-        await deleteUserAccountData(currentUser.uid);
+        await deleteUserAccountData(requireDb(), currentUser.uid);
 
         try {
             await deleteUser(currentUser);

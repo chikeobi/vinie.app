@@ -1,6 +1,6 @@
 'use client'
 
-import type { Vehicle } from '@/lib/types'
+import type { Vehicle } from '@vinie/types'
 
 const STORAGE_KEY = '@scanned_cars'
 const MAX_SAVED_CARS = 10

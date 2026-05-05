@@ -6,8 +6,10 @@
   "scripts": {
     "build": "tsc --noEmit"
   },
-  "peerDependencies": {
-    "firebase": "^12.6.0"
+  "dependencies": {
+    "firebase": "^10.12.0",
+    "@vinie/logic": "workspace:*",
+    "@vinie/types": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5"

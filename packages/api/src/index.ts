@@ -1,2 +1,6 @@
-// Stub — Firebase wrappers will be extracted from apps in Phase 3.
-export {};
+export * from './vehicle'
+export * from './inventory'
+export * from './access'
+export * from './team'
+export * from './billing'
+export * from './scans'

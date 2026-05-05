@@ -8,19 +8,17 @@ import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import type { PendingInvite, Role, SeatSummary, TeamMember } from '@vinie/types';
+import { buildSeatSummary } from '@vinie/logic';
 import {
-    buildSeatSummary,
     cancelInvite,
-    createInvite,
+    createInviteLink,
     listPendingInvites,
     listTeamMembers,
-    PendingInvite,
-    resendInvite,
-    Role,
-    SeatSummary,
+    resendInviteLink,
     setMembershipActive,
-    TeamMember,
-} from '@/services/accessService';
+} from '@vinie/api';
+import { requireDb, requireFunctions } from '@/services/firebaseConfig';
 
 export default function TeamScreen() {
     const { actualTheme } = useTheme();
@@ -47,7 +45,7 @@ export default function TeamScreen() {
 
     const isAdmin = useMemo(() => {
         const role = accessBundle?.membership.role;
-        return role === 'admin' || role === 'manager';
+        return role === 'admin';
     }, [accessBundle?.membership.role]);
 
     const loadTeamData = async () => {
@@ -55,8 +53,8 @@ export default function TeamScreen() {
         setLoading(true);
         try {
             const [rows, invites] = await Promise.all([
-                listTeamMembers(accessBundle.dealership.id),
-                listPendingInvites(accessBundle.dealership.id),
+                listTeamMembers(requireDb(), accessBundle.dealership.id),
+                listPendingInvites(requireDb(), accessBundle.dealership.id),
             ]);
             setMembers(rows);
             setPendingInvites(invites);
@@ -97,10 +95,10 @@ export default function TeamScreen() {
         }
 
         try {
-            const code = await createInvite(accessBundle.dealership.id, inviteEmail, inviteRole, user.uid);
+            const invite = await createInviteLink(requireFunctions(), inviteEmail, inviteRole);
             setInviteEmail('');
             await loadTeamData();
-            Alert.alert('Invite created', `Share this invite code with the user: ${code}`);
+            Alert.alert('Invite created', `Share code ${invite.code} with ${inviteEmail.trim()} until email delivery is wired.`);
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Unable to create invite.';
             Alert.alert('Invite failed', message);
@@ -126,7 +124,7 @@ export default function TeamScreen() {
                     style: next ? 'default' : 'destructive',
                     onPress: async () => {
                         try {
-                            await setMembershipActive(member.membershipId, next);
+                            await setMembershipActive(requireFunctions(), member.membershipId, next);
                             await loadTeamData();
                         } catch (error) {
                             const message = error instanceof Error ? error.message : 'Could not update this user.';
@@ -149,7 +147,7 @@ export default function TeamScreen() {
                     style: 'destructive',
                     onPress: async () => {
                         try {
-                            await cancelInvite(invite.id);
+                            await cancelInvite(requireDb(), invite.id);
                             await loadTeamData();
                         } catch (error) {
                             const message = error instanceof Error ? error.message : 'Could not cancel invite.';
@@ -163,9 +161,9 @@ export default function TeamScreen() {
 
     const handleResendInvite = async (invite: PendingInvite) => {
         try {
-            const nextCode = await resendInvite(invite.id);
+            const refreshedInvite = await resendInviteLink(requireFunctions(), invite.id);
             await loadTeamData();
-            Alert.alert('Invite resent', `Share the refreshed code: ${nextCode}`);
+            Alert.alert('Invite refreshed', `New code for ${invite.email}: ${refreshedInvite.code}`);
         } catch (error) {
             const message = error instanceof Error ? error.message : 'Could not resend invite.';
             Alert.alert('Resend failed', message);
@@ -226,7 +224,7 @@ export default function TeamScreen() {
                             label="Invite Email"
                         />
                         <View style={styles.roleRow}>
-                            {(['salesperson', 'manager'] as Role[]).map((roleOption) => (
+                            {(['salesperson', 'admin'] as Role[]).map((roleOption) => (
                                 <Button
                                     key={roleOption}
                                     title={roleOption === 'salesperson' ? 'Salesperson' : 'Manager'}

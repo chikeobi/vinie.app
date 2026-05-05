@@ -5,7 +5,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Colors } from '@/constants/Colors';
 import { getScannedCars, getPinnedVins, removeScannedCar } from '@/services/scannedCarsStorage';
-import { getDealershipInventory, type InventoryVehicle } from '@/services/inventoryService';
+import { getDealershipInventory } from '@vinie/api';
+import type { InventoryVehicle } from '@vinie/types';
+import { requireDb } from '@/services/firebaseConfig';
 import { CarDetails } from '@/services/vinService';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Search, X, Sparkles, Zap, Star, TrendingDown, Clock, Trash2, Pin } from 'lucide-react-native';
@@ -29,6 +31,27 @@ const FILTERS: { key: InventoryFilter; Icon: typeof Sparkles }[] = [
 
 function getVehicleTimestamp(car: PipelineVehicle): number | undefined {
     return car.source === 'inventory' ? (car.updatedAt ?? car.uploadedAt) : (car as StoredScan).scannedAt;
+}
+
+function getDaysOnLot(car: PipelineVehicle): number {
+    if (car.source === 'inventory') return (car as InventoryVehicle).daysOnLot ?? 0;
+    return (car as StoredScan).daysInStock ?? 0;
+}
+
+function getDisplayPrice(car: PipelineVehicle): string {
+    if (car.source === 'inventory') {
+        const v = car as InventoryVehicle;
+        return v.price > 0 ? '$' + v.price.toLocaleString() : '—';
+    }
+    return (car as StoredScan).marketPrice || '—';
+}
+
+function getDisplayMileage(car: PipelineVehicle): string {
+    if (car.source === 'inventory') {
+        const m = (car as InventoryVehicle).mileage;
+        return m && m > 0 ? m.toLocaleString() + ' mi' : '';
+    }
+    return (car as StoredScan).mileage ?? '';
 }
 
 function timeAgo(ts: number | undefined): string {
@@ -101,7 +124,7 @@ export default function InventoryScreen() {
             const load = async () => {
                 const dealershipId = accessBundle?.dealership?.id;
                 const [inventoryCars, scannedCars, pins] = await Promise.all([
-                    dealershipId ? getDealershipInventory(dealershipId).catch(() => []) : Promise.resolve([]),
+                    dealershipId ? getDealershipInventory(requireDb(), dealershipId).catch(() => []) : Promise.resolve([]),
                     getScannedCars().catch(() => []),
                     getPinnedVins().catch(() => []),
                 ]);
@@ -130,14 +153,14 @@ export default function InventoryScreen() {
         }
         switch (activeFilter) {
             case 'All': return true;
-            case 'Aged': return (car.daysInStock ?? 0) > 30;
+            case 'Aged': return getDaysOnLot(car) > 30;
             case 'Specials': return pinnedVins.includes(car.vin);
             case 'Pinned': return pinnedVins.includes(car.vin);
             case 'Price drop': {
                 const s = car.marketStats;
                 return !!s && s.listingPrice > 0 && s.medianPrice > 0 && (s.medianPrice - s.listingPrice) > 500;
             }
-            case 'Fresh': return (car.daysInStock ?? 0) > 0 && (car.daysInStock ?? 0) <= 7;
+            case 'Fresh': { const d = getDaysOnLot(car); return d > 0 && d <= 7; }
         }
     });
 
@@ -203,7 +226,7 @@ export default function InventoryScreen() {
                     <View style={styles.cardList}>
                         {filteredCars.map((car) => {
                             const showImage = car.imageUrl && !imageErrors[car.vin];
-                            const daysInStock = car.daysInStock ?? 0;
+                            const daysInStock = getDaysOnLot(car);
                             const isAging = daysInStock > 30;
 
                             const urgentText = isDark ? '#FFC670' : '#92650A';
@@ -243,12 +266,12 @@ export default function InventoryScreen() {
                                                     ) : null}
                                                 </View>
                                                 <Text style={[styles.vehicleMileage, { color: theme.icon }]}>
-                                                    {car.mileage ?? ''}
+                                                    {getDisplayMileage(car)}
                                                 </Text>
                                             </View>
                                             <View style={styles.metaRow}>
                                                 <Text style={[styles.vehiclePrice, { color: theme.text }]}>
-                                                    {car.marketPrice || '—'}
+                                                    {getDisplayPrice(car)}
                                                 </Text>
                                                 {daysInStock > 0 && (
                                                     <Text style={[styles.daysOnLot, { color: isAging ? urgentText : freshText }]}>

@@ -8,11 +8,49 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, CameraView, BarcodeScanningResult } from 'expo-camera';
 import { useTheme } from '@/context/ThemeContext';
 import { Colors } from '@/constants/Colors';
-import { getCarDetails, isValidVin, isVinFormatValid } from '@/services/vinService';
+import { isValidVin, isVinFormatValid } from '@vinie/logic';
+import { getCarDetails } from '@/services/vinService';
 import { saveScannedCar } from '@/services/scannedCarsStorage';
-import { getInventoryVehicleByVin } from '@/services/inventoryService';
+import { getInventoryVehicleByVin } from '@vinie/api';
+import type { InventoryVehicle } from '@vinie/types';
+import { requireDb } from '@/services/firebaseConfig';
 import { useAuth } from '@/context/AuthContext';
 import { Flashlight, FlashlightOff, ArrowRight, X } from 'lucide-react-native';
+
+function inventoryToCarDetails(v: InventoryVehicle) {
+    return {
+        featureDataVersion: 0,
+        vin: v.vin,
+        year: v.year,
+        make: v.make,
+        model: v.model,
+        trim: v.trim ?? '',
+        mileage: v.mileage > 0 ? `${v.mileage.toLocaleString()} mi` : undefined,
+        engine: v.engine ?? 'N/A',
+        horsepower: v.horsepower ?? 'N/A',
+        torque: v.torque ?? 'N/A',
+        transmission: v.transmission ?? 'N/A',
+        drivetrain: v.drivetrain ?? 'N/A',
+        towingCapacity: 'N/A',
+        wheelSize: v.wheelSize ?? 'N/A',
+        extColor: v.extColor ?? 'N/A',
+        intColor: v.intColor ?? 'N/A',
+        warranty: v.warranty ?? 'N/A',
+        engineType: '',
+        tankSize: '',
+        fuelGrade: '',
+        mpg: v.mpg ?? 'N/A',
+        marketPrice: v.price > 0 ? `$${v.price.toLocaleString()}` : 'N/A',
+        daysInStock: v.daysOnLot ?? 0,
+        similarInStock: 0,
+        similarInArea: 0,
+        imageUrl: v.imageUrl ?? '',
+        features: v.features ?? [],
+        featureCategories: v.featureCategories,
+        similarCars: v.similarCars,
+        marketStats: v.marketStats,
+    };
+}
 
 export default function ScanActionScreen() {
     const router = useRouter();
@@ -55,15 +93,38 @@ export default function ScanActionScreen() {
     // Otherwise fetch from MarketCheck and save to device cache as usual.
     const resolveAndNavigate = async (vin: string) => {
         const dealershipId = accessBundle?.dealership?.id;
+        const userId = accessBundle?.userProfile.id;
         if (dealershipId) {
-            const inventoryVehicle = await getInventoryVehicleByVin(dealershipId, vin).catch(() => null);
+            const inventoryVehicle = await getInventoryVehicleByVin(requireDb(), dealershipId, vin).catch(() => null);
             if (inventoryVehicle) {
+                const result = await saveScannedCar(
+                    inventoryToCarDetails(inventoryVehicle),
+                    userId
+                        ? {
+                            userId,
+                            dealershipId,
+                            vehicleId: inventoryVehicle.inventoryId || inventoryVehicle.id || inventoryVehicle.vin,
+                        }
+                        : undefined,
+                );
+                if (!result.inserted) {
+                    return { alreadyScanned: true, vin };
+                }
                 router.push(`/details/${vin}`);
                 return;
             }
         }
         const carDetails = await getCarDetails(vin);
-        const result = await saveScannedCar(carDetails);
+        const result = await saveScannedCar(
+            carDetails,
+            dealershipId && userId
+                ? {
+                    userId,
+                    dealershipId,
+                    vehicleId: vin,
+                }
+                : undefined,
+        );
         if (!result.inserted) {
             return { alreadyScanned: true, vin };
         }

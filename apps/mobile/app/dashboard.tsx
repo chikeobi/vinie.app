@@ -6,7 +6,9 @@ import { ChevronLeft } from 'lucide-react-native';
 import { Colors } from '@/constants/Colors';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
-import { DashboardMetrics, getDealershipDashboardMetrics } from '@/services/accessService';
+import type { DashboardMetrics } from '@vinie/types';
+import { getDashboardMetrics } from '@vinie/api';
+import { requireDb } from '@/services/firebaseConfig';
 import { getScannedCars } from '@/services/scannedCarsStorage';
 
 export default function DashboardScreen() {
@@ -26,7 +28,7 @@ export default function DashboardScreen() {
 
     const canViewDashboard = useMemo(() => {
         const role = accessBundle?.membership.role;
-        return role === 'admin' || role === 'manager';
+        return role === 'admin';
     }, [accessBundle?.membership.role]);
 
     const loadMetrics = async () => {
@@ -35,7 +37,7 @@ export default function DashboardScreen() {
         setLoading(true);
         try {
             const [nextMetrics, scannedCars] = await Promise.all([
-                getDealershipDashboardMetrics(accessBundle.dealership.id),
+                getDashboardMetrics(requireDb(), accessBundle.dealership.id),
                 getScannedCars(),
             ]);
             setMetrics(nextMetrics);

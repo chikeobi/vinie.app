@@ -1,16 +1,15 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeft, CheckCircle2, ChevronDown, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useCustomerMode } from '@/context/CustomerModeContext'
-import { logScanEvent } from '@/lib/firestore'
-import { getInventoryVehicleByVin } from '@/lib/inventoryService'
+import { getCarDetails, getInventoryVehicleByVin, logScanEvent } from '@vinie/api'
 import { getScannedCarByVin, upsertScannedCar } from '@/lib/scannedCarsStorage'
-import type { Vehicle } from '@/lib/types'
-import { getCarDetails } from '@/lib/vinLookupService'
+import type { Vehicle } from '@vinie/types'
+import { getFirebaseDb, getFirebaseFunctions } from '@/lib/firebase'
 import BattleCard from '@/components/BattleCard'
 import BottomNav from '@/components/BottomNav'
 import PageHeader from '@/components/PageHeader'
@@ -285,7 +284,7 @@ export default function VinDetailPage() {
     ;(async () => {
       let resolved: Vehicle | null = null
 
-      const inventoryVehicle = await getInventoryVehicleByVin(currentDealershipId, vin).catch(() => null)
+      const inventoryVehicle = await getInventoryVehicleByVin(getFirebaseDb(), currentDealershipId, vin).catch(() => null)
       if (inventoryVehicle) {
         resolved = inventoryVehicle
       } else {
@@ -294,7 +293,7 @@ export default function VinDetailPage() {
           resolved = cachedVehicle
         } else {
           try {
-            const marketVehicle = await getCarDetails(vin)
+            const marketVehicle = await getCarDetails(getFirebaseFunctions(), vin)
             await upsertScannedCar(marketVehicle)
             resolved = marketVehicle
           } catch {
@@ -308,7 +307,7 @@ export default function VinDetailPage() {
       } else {
         setVehicle(resolved)
         if (user) {
-          logScanEvent(vin, resolved.id, user.uid, currentDealershipId)
+          void logScanEvent(getFirebaseDb(), vin, resolved.id, user.uid, currentDealershipId)
         }
       }
       setLoading(false)
@@ -759,7 +758,7 @@ function AccordionSection({
   defaultOpen = false,
 }: {
   title: string
-  children: React.ReactNode
+  children: ReactNode
   defaultOpen?: boolean
 }) {
   const [open, setOpen] = useState(defaultOpen)

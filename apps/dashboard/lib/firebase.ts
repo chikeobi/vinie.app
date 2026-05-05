@@ -4,18 +4,17 @@ import { initializeApp, getApps, type FirebaseApp } from 'firebase/app'
 import { getAuth as _getAuth, type Auth } from 'firebase/auth'
 import { getFirestore as _getFirestore, type Firestore } from 'firebase/firestore'
 import { getFunctions as _getFunctions, type Functions } from 'firebase/functions'
+import {
+  dashboardFunctionsRegion,
+  getDashboardFirebaseConfig,
+  getDashboardFirebaseConfigError,
+  isDashboardFirebaseConfigured,
+  missingDashboardFirebaseVars,
+} from './env'
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '',
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'vinie-7c225.firebaseapp.com',
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'vinie-7c225',
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || 'vinie-7c225.firebasestorage.app',
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '874805271326',
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || '',
-}
-
-const functionsRegion = process.env.NEXT_PUBLIC_FIREBASE_FUNCTIONS_REGION || 'us-central1'
-export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.appId)
+const firebaseConfig = getDashboardFirebaseConfig()
+export const isFirebaseConfigured = isDashboardFirebaseConfigured
+export const missingFirebaseVars = missingDashboardFirebaseVars
 
 let _app: FirebaseApp | null = null
 let _auth: Auth | null = null
@@ -23,6 +22,10 @@ let _db: Firestore | null = null
 let _functions: Functions | null = null
 
 function getApp(): FirebaseApp {
+  if (!isFirebaseConfigured) {
+    throw getDashboardFirebaseConfigError()
+  }
+
   if (!_app) {
     _app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig)
   }
@@ -40,6 +43,6 @@ export function getFirebaseDb(): Firestore {
 }
 
 export function getFirebaseFunctions(): Functions {
-  if (!_functions) _functions = _getFunctions(getApp(), functionsRegion)
+  if (!_functions) _functions = _getFunctions(getApp(), dashboardFunctionsRegion)
   return _functions
 }

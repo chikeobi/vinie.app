@@ -1,8 +1,19 @@
-import { getAnthropicClient } from '@/lib/anthropic'
+import OpenAI from 'openai'
+import { isAiBriefEnabled } from '@/lib/env'
 
 export const runtime = 'nodejs'
 
 export async function POST(request: Request) {
+  if (!isAiBriefEnabled) {
+    return new Response('AI sales brief is disabled.', { status: 404 })
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY
+  if (!apiKey) {
+    return new Response('Missing OPENAI_API_KEY.', { status: 500 })
+  }
+
+  const openai = new OpenAI({ apiKey })
   const {
     vin,
     year,
@@ -15,8 +26,6 @@ export async function POST(request: Request) {
     warrantySummary,
     marketStats,
   } = await request.json()
-
-  const anthropic = getAnthropicClient()
 
   const vehicleDesc = `${year} ${make} ${model}${trim ? ' ' + trim : ''}`
   let prompt = `You are an expert automotive sales coach. Create a punchy AI sales brief for a salesperson about to show this vehicle.
@@ -41,9 +50,10 @@ Days on lot: ${daysOnLot}`
 
   prompt += `\n\nProvide exactly 3 bullet points that help the salesperson close the deal. Each should be specific, value-focused, and persuasive. Reference the actual vehicle details.\n\nFormat:\n• [Point 1]\n• [Point 2]\n• [Point 3]`
 
-  const stream = anthropic.messages.stream({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: 400,
+  const stream = await openai.chat.completions.create({
+    model: 'gpt-4o-mini',
+    max_completion_tokens: 400,
+    stream: true,
     messages: [{ role: 'user', content: prompt }],
   })
 
@@ -52,11 +62,9 @@ Days on lot: ${daysOnLot}`
     async start(controller) {
       try {
         for await (const chunk of stream) {
-          if (
-            chunk.type === 'content_block_delta' &&
-            chunk.delta.type === 'text_delta'
-          ) {
-            controller.enqueue(encoder.encode(chunk.delta.text))
+          const text = chunk.choices[0]?.delta?.content
+          if (text) {
+            controller.enqueue(encoder.encode(text))
           }
         }
       } finally {

@@ -2,12 +2,17 @@
   "name": "@vinie/logic",
   "version": "0.0.1",
   "private": true,
+  "type": "module",
   "main": "src/index.ts",
   "scripts": {
     "build": "tsc --noEmit",
     "test": "node --import tsx --test src/**/*.test.ts"
   },
+  "dependencies": {
+    "@vinie/types": "workspace:*"
+  },
   "devDependencies": {
+    "tsx": "^4",
     "typescript": "^5"
   }
 }

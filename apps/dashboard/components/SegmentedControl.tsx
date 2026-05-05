@@ -1,5 +1,8 @@
 'use client'
 
+import { SegmentedControl as SharedSegmentedControl } from '@vinie/ui'
+import { dashboardUiTheme } from './uiTheme'
+
 interface Option<T extends string> {
   label: string
   value: T
@@ -17,26 +20,11 @@ export default function SegmentedControl<T extends string>({
   onChange,
 }: Props<T>) {
   return (
-    <div
-      className="flex bg-(--card) rounded-[12px] p-1 gap-1"
-      style={{ boxShadow: 'var(--card-shadow)' }}
-    >
-      {options.map((opt) => {
-        const active = opt.value === value
-        return (
-          <button
-            key={opt.value}
-            onClick={() => onChange(opt.value)}
-            className="flex-1 h-9 rounded-[9px] text-[14px] font-medium transition-colors"
-            style={{
-              backgroundColor: active ? 'var(--chip-active-bg)' : 'transparent',
-              color: active ? 'var(--chip-active-text)' : 'var(--text-secondary)',
-            }}
-          >
-            {opt.label}
-          </button>
-        )
-      })}
-    </div>
+    <SharedSegmentedControl
+      options={options}
+      value={value}
+      onChange={onChange}
+      theme={dashboardUiTheme}
+    />
   )
 }

@@ -1,21 +1,23 @@
 'use client'
 
-import { useEffect, useState, useMemo, FormEvent } from 'react'
+import { useEffect, useState, useMemo, type FormEvent, type ReactNode } from 'react'
 import { Bookmark, Clock3, Eye, EyeOff, LayoutGrid, Search, Sparkles, Star, TrendingDown, X } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useCustomerMode } from '@/context/CustomerModeContext'
-import type { Vehicle } from '@/lib/types'
+import type { Vehicle } from '@vinie/types'
 import PageHeader from '@/components/PageHeader'
 import VehicleCard from '@/components/VehicleCard'
 import FilterChip from '@/components/FilterChip'
-import { getDealershipInventory, type InventoryVehicle } from '@/lib/inventoryService'
+import { getDealershipInventory } from '@vinie/api'
+import type { InventoryVehicle } from '@vinie/types'
+import { getFirebaseDb } from '@/lib/firebase'
 import { getScannedCars, removeScannedCar, type StoredScan } from '@/lib/scannedCarsStorage'
 import SwipeableCard from '@/components/SwipeableCard'
 
 type Filter = 'all' | 'pricedrop' | 'specials' | 'aged' | 'pinned' | 'fresh'
 type PipelineVehicle = InventoryVehicle | StoredScan
 
-const FILTERS: { id: Filter; label: string; icon: React.ReactNode }[] = [
+const FILTERS: { id: Filter; label: string; icon: ReactNode }[] = [
   { id: 'all', label: 'All', icon: <LayoutGrid size={14} /> },
   { id: 'pricedrop', label: 'Price Drop', icon: <TrendingDown size={14} /> },
   { id: 'specials', label: 'Specials', icon: <Star size={14} /> },
@@ -34,7 +36,7 @@ export default function InventoryPage() {
 
   useEffect(() => {
     Promise.all([
-      getDealershipInventory(currentDealershipId),
+      getDealershipInventory(getFirebaseDb(), currentDealershipId),
       getScannedCars(),
     ]).then(([inventoryCars, scannedCars]) => {
       const merged = new Map<string, PipelineVehicle>()

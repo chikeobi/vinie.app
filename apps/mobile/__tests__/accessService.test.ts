@@ -6,7 +6,7 @@ import {
     getDealershipSeatLimit,
     getSubscriptionPlanLabel,
     hasActiveSubscription,
-} from '../services/accessUtils.ts';
+} from '../../../packages/logic/src/access.ts';
 
 type Dealership = {
     id: string;

@@ -4,13 +4,15 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/context/ThemeContext';
 import { Colors } from '@/constants/Colors';
-import { getScannedCars, removeScannedCar } from '@/services/scannedCarsStorage';
-import { CarDetails } from '@/services/vinService';
+import { getRecentScans } from '@vinie/api';
+import { requireDb } from '@/services/firebaseConfig';
+import { useAuth } from '@/context/AuthContext';
+import { getScannedCars, reconcileScannedCars, removeScannedCar, type StoredScan } from '@/services/scannedCarsStorage';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Trash2 } from 'lucide-react-native';
 import Svg, { Path, Circle } from 'react-native-svg';
 
-type RecentScan = CarDetails & { scannedAt?: number };
+type RecentScan = StoredScan;
 
 function timeAgo(ts: number | undefined): string {
     if (!ts) return '';
@@ -45,6 +47,7 @@ export default function RecentsScreen() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { actualTheme } = useTheme();
+    const { user, accessBundle } = useAuth();
     const theme = Colors[actualTheme];
     const isDark = actualTheme === 'dark';
 
@@ -60,10 +63,17 @@ export default function RecentsScreen() {
         useCallback(() => {
             const load = async () => {
                 const cars = await getScannedCars().catch(() => []);
-                setRecentScans(cars.slice(0, 5) as RecentScan[]);
+                setRecentScans(cars.slice(0, 5));
+
+                const dealershipId = accessBundle?.dealership?.id;
+                if (!user?.uid || !dealershipId) return;
+
+                const remoteCars = await getRecentScans(requireDb(), dealershipId, { userId: user.uid }).catch(() => []);
+                const reconciled = await reconcileScannedCars(remoteCars).catch(() => cars);
+                setRecentScans(reconciled.slice(0, 5));
             };
             void load();
-        }, [])
+        }, [accessBundle?.dealership?.id, user?.uid])
     );
 
     const handleDelete = async (car: RecentScan) => {

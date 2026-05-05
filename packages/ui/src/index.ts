@@ -1,2 +1,21 @@
-// Stub — shared NativeWind components will be added in Phase 7.
-export {};
+/// <reference path="./nativewind.d.ts" />
+
+export { default as Button } from './Button'
+export type { ButtonProps } from './Button'
+export { default as Input } from './Input'
+export type { InputProps } from './Input'
+export { default as FilterChip } from './FilterChip'
+export type { FilterChipProps } from './FilterChip'
+export { default as VehicleCard } from './VehicleCard'
+export type { VehicleCardProps } from './VehicleCard'
+export { default as PageHeader } from './PageHeader'
+export type { PageHeaderProps } from './PageHeader'
+export { default as SegmentedControl } from './SegmentedControl'
+export type { SegmentedControlProps } from './SegmentedControl'
+export { default as BattleCard } from './BattleCard'
+export type { BattleCardProps } from './BattleCard'
+export { default as ObjectionCard } from './ObjectionCard'
+export type { ObjectionCardProps } from './ObjectionCard'
+export { default as StepCard } from './StepCard'
+export type { StepCardProps } from './StepCard'
+export type { UiTheme } from './theme'

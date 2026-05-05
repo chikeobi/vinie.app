@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+          run_install: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test shared logic
+        run: pnpm --filter @vinie/logic test
+
+      - name: Test mobile services
+        run: pnpm --filter mobile test
+
+      - name: Build landing
+        run: pnpm --filter landing build
+
+      - name: Build dashboard
+        run: pnpm --filter dashboard build
+
+      - name: Build functions
+        run: pnpm --filter functions build
+
+      - name: Typecheck mobile
+        run: pnpm --filter mobile typecheck

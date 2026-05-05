@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-
-const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'vinie-7c225'
+import { dashboardProjectId } from '@/lib/env'
 
 const FIREBASE_JWKS = createRemoteJWKSet(
   new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
@@ -15,9 +14,13 @@ export async function proxy(request: NextRequest) {
   }
 
   try {
+    if (!dashboardProjectId) {
+      throw new Error('Missing NEXT_PUBLIC_FIREBASE_PROJECT_ID')
+    }
+
     await jwtVerify(session.value, FIREBASE_JWKS, {
-      issuer: `https://securetoken.google.com/${PROJECT_ID}`,
-      audience: PROJECT_ID,
+      issuer: `https://securetoken.google.com/${dashboardProjectId}`,
+      audience: dashboardProjectId,
     })
     return NextResponse.next()
   } catch {

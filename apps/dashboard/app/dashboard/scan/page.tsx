@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import { useAuth } from '@/context/AuthContext'
-import { getInventoryVehicleByVin } from '@/lib/inventoryService'
+import { getCarDetails, getInventoryVehicleByVin } from '@vinie/api'
 import { saveScannedCar } from '@/lib/scannedCarsStorage'
-import { getCarDetails } from '@/lib/vinLookupService'
+import { getFirebaseDb, getFirebaseFunctions } from '@/lib/firebase'
 import { getSearchRadius } from '@/lib/userPrefs'
-import { isValidVin, isVinFormatValid } from '@/lib/vinValidation'
+import { isValidVin, isVinFormatValid } from '@vinie/logic'
 
 const ScanCamera = dynamic(() => import('@/components/ScanCamera'), { ssr: false })
 
@@ -23,13 +23,13 @@ export default function ScanPage() {
 
   async function resolveAndNavigate(rawVin: string) {
     const normalizedVin = rawVin.trim().toUpperCase()
-    const inventoryVehicle = await getInventoryVehicleByVin(currentDealershipId, normalizedVin).catch(() => null)
+    const inventoryVehicle = await getInventoryVehicleByVin(getFirebaseDb(), currentDealershipId, normalizedVin).catch(() => null)
     if (inventoryVehicle) {
       router.push(`/vin/${normalizedVin}`)
       return
     }
 
-    const carDetails = await getCarDetails(normalizedVin, Number(getSearchRadius()))
+    const carDetails = await getCarDetails(getFirebaseFunctions(), normalizedVin, Number(getSearchRadius()))
     await saveScannedCar(carDetails)
     router.push(`/vin/${normalizedVin}`)
   }

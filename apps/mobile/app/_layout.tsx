@@ -1,10 +1,12 @@
+import '../global.css';
 import { Stack, useSegments, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { initMonitoring, setMonitoringTag, wrapRootComponent } from '@/services/monitoring';
+import { flushPendingScans } from '@/services/scannedCarsStorage';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { ActivityIndicator, View, useColorScheme, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, AppState, View, useColorScheme, Text, TextInput, TouchableOpacity } from 'react-native';
 
 // Prevent iOS "Large Text" accessibility setting from inflating app fonts
 (Text as any).defaultProps = { ...((Text as any).defaultProps || {}), maxFontSizeMultiplier: 1.0 };
@@ -45,6 +47,24 @@ function RootLayoutNav() {
             router.replace('/(tabs)');
         }
     }, [loading, user, segments, router, accessReason, accessError]);
+
+    useEffect(() => {
+        if (!user || accessReason !== 'ok') return;
+        void flushPendingScans();
+    }, [accessReason, user]);
+
+    useEffect(() => {
+        if (!user) return;
+
+        const subscription = AppState.addEventListener('change', (nextState) => {
+            if (nextState !== 'active') return;
+            void flushPendingScans();
+        });
+
+        return () => {
+            subscription.remove();
+        };
+    }, [user]);
 
     if (loading) {
         return (

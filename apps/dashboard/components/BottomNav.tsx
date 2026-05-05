@@ -17,6 +17,13 @@ export default function BottomNav() {
 
   function isActive(href: string) {
     if (href === '/dashboard') return pathname === '/dashboard'
+    if (href === '/dashboard/settings') {
+      return (
+        pathname.startsWith('/dashboard/settings') ||
+        pathname.startsWith('/dashboard/team') ||
+        pathname.startsWith('/dashboard/billing')
+      )
+    }
     return pathname.startsWith(href)
   }
 
@@ -28,7 +35,7 @@ export default function BottomNav() {
       }}
     >
       <div
-        className="mx-auto max-w-[430px] border-x pt-[10px]"
+        className="mx-auto max-w-107.5 border-x pt-2.5"
         style={{
           borderColor: 'var(--border)',
           paddingBottom: 'calc(14px + env(safe-area-inset-bottom))',
@@ -36,7 +43,7 @@ export default function BottomNav() {
       >
         <div className="px-4">
           <div
-            className="flex h-[var(--dock-height)] items-center rounded-[24px] border px-2"
+            className="flex h-(--dock-height) items-center rounded-3xl border px-2"
             style={{
               backgroundColor: 'var(--card)',
               borderColor: 'var(--border)',
@@ -69,7 +76,7 @@ export default function BottomNav() {
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col items-center justify-center gap-[5px]">
+                <div className="flex flex-col items-center justify-center gap-1.25">
                   <Icon
                     size={20}
                     strokeWidth={active ? 2.4 : 1.9}

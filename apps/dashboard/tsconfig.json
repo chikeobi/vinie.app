@@ -18,7 +18,8 @@
       "@vinie/types": ["../../packages/types/src/index.ts"],
       "@vinie/logic": ["../../packages/logic/src/index.ts"],
       "@vinie/api":   ["../../packages/api/src/index.ts"],
-      "@vinie/ui":    ["../../packages/ui/src/index.ts"]
+      "@vinie/ui":    ["../../packages/ui/src/index.ts"],
+      "react-native": ["../../node_modules/react-native-web"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", "**/*.mts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],

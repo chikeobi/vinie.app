@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "esnext",
+    "noEmit": true,
+    "paths": {
+      "@vinie/types": ["../types/src/index.ts"],
+      "@vinie/logic": ["./src/index.ts"],
+      "@vinie/api":   ["../api/src/index.ts"],
+      "@vinie/ui":    ["../ui/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

@@ -1,15 +1,17 @@
 'use client'
 
-import { useState, FormEvent } from 'react'
-import {
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-} from 'firebase/auth'
+import { Suspense, useState, type FormEvent } from 'react'
+import Link from 'next/link'
+import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth'
 import { useRouter } from 'next/navigation'
-import { getFirebaseAuth } from '@/lib/firebase'
+import { useSearchParams } from 'next/navigation'
+import {
+  getFirebaseAuth,
+  isFirebaseConfigured,
+  missingFirebaseVars,
+} from '@/lib/firebase'
 
-type Mode = 'signin' | 'signup' | 'reset'
+type Mode = 'signin' | 'reset'
 
 const friendlyErrors: Record<string, string> = {
   'auth/user-not-found': 'No account found with this email.',
@@ -19,16 +21,14 @@ const friendlyErrors: Record<string, string> = {
   'auth/network-request-failed': 'Network error. Please check your connection.',
   'auth/invalid-credential': 'Invalid email or password.',
   'auth/invalid-api-key': 'Firebase API key is missing — add NEXT_PUBLIC_FIREBASE_API_KEY to .env.local and restart.',
-  'auth/email-already-in-use': 'An account with this email already exists.',
-  'auth/weak-password': 'Password must be at least 6 characters.',
 }
 
-export default function LoginPage() {
+function LoginPageInner() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [mode, setMode] = useState<Mode>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
@@ -44,8 +44,8 @@ export default function LoginPage() {
     setError('')
     setSuccess('')
 
-    if (mode === 'signup' && password !== confirm) {
-      setError('Passwords do not match.')
+    if (!isFirebaseConfigured) {
+      setError(`Firebase configuration is missing: ${missingFirebaseVars.join(', ')}`)
       return
     }
 
@@ -53,13 +53,11 @@ export default function LoginPage() {
     try {
       if (mode === 'signin') {
         const cred = await signInWithEmailAndPassword(getFirebaseAuth(), email, password)
-        const token = await cred.user.getIdToken()
-        await fetch('/api/auth/cookie', { method: 'POST', body: JSON.stringify({ token }) })
-        router.push('/dashboard')
-      } else if (mode === 'signup') {
-        const cred = await createUserWithEmailAndPassword(getFirebaseAuth(), email, password)
-        const token = await cred.user.getIdToken()
-        await fetch('/api/auth/cookie', { method: 'POST', body: JSON.stringify({ token }) })
+        await fetch('/api/auth/cookie', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: await cred.user.getIdToken() }),
+        })
         router.push('/dashboard')
       } else if (mode === 'reset') {
         await sendPasswordResetEmail(getFirebaseAuth(), email)
@@ -67,23 +65,30 @@ export default function LoginPage() {
       }
     } catch (err: unknown) {
       const code = (err as { code?: string }).code ?? ''
-      if (mode === 'signup' && code === 'auth/email-already-in-use') {
-        // Guide them to reset instead of showing a dead-end error
-        setSuccess('')
-        setError('ALREADY_EXISTS')
-      } else {
-        setError(friendlyErrors[code] ?? 'Something went wrong. Please try again.')
-      }
+      setError(friendlyErrors[code] ?? 'Something went wrong. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
   const isReset = mode === 'reset'
-  const isSignup = mode === 'signup'
+  const role = searchParams.get('role') === 'sales' ? 'sales' : 'dealer'
+  const embedded = searchParams.get('embedded') === '1'
+
+  const title = isReset
+    ? 'Reset Password'
+    : role === 'sales'
+      ? 'Sales Login'
+      : 'Dealer Login'
+
+  const subtitle = isReset
+    ? "We'll send a reset link to your email"
+    : role === 'sales'
+      ? 'Sign in to access your sales tools'
+      : 'Sign in to your dealership account'
 
   return (
-    <div className="min-h-dvh flex items-center justify-center bg-(--bg) px-4">
+    <div className={`flex items-center justify-center bg-(--bg) px-4 ${embedded ? 'min-h-full py-6' : 'min-h-dvh'}`}>
       <div className="w-full max-w-[360px]">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -93,16 +98,8 @@ export default function LoginPage() {
           >
             <span className="text-white text-2xl font-bold">V</span>
           </div>
-          <h1 className="text-[20px] font-bold text-(--text-primary)">
-            {isReset ? 'Reset Password' : isSignup ? 'Create Account' : 'Welcome to Vinie'}
-          </h1>
-          <p className="text-[14px] text-(--text-secondary) mt-1">
-            {isReset
-              ? "We'll send a reset link to your email"
-              : isSignup
-                ? 'Join your dealership team'
-                : 'Sign in to your dealership account'}
-          </p>
+          <h1 className="text-[20px] font-bold text-(--text-primary)">{title}</h1>
+          <p className="text-[14px] text-(--text-secondary) mt-1">{subtitle}</p>
         </div>
 
         {/* Card */}
@@ -135,53 +132,12 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  autoComplete={isSignup ? 'new-password' : 'current-password'}
+                  autoComplete="current-password"
                   className="w-full h-12 rounded-xl px-4 text-[15px] text-(--text-primary) bg-(--bg) border border-(--border) outline-none focus:border-(--purple) transition-colors placeholder:text-(--text-secondary)"
                 />
               </div>
             )}
-
-            {/* Confirm password (signup only) */}
-            {isSignup && (
-              <div className="space-y-1.5">
-                <label className="text-[13px] font-medium text-(--text-secondary)">
-                  Confirm Password
-                </label>
-                <input
-                  type="password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  autoComplete="new-password"
-                  className="w-full h-12 rounded-xl px-4 text-[15px] text-(--text-primary) bg-(--bg) border border-(--border) outline-none focus:border-(--purple) transition-colors placeholder:text-(--text-secondary)"
-                />
-              </div>
-            )}
-
-            {error === 'ALREADY_EXISTS' ? (
-              <div className="text-[13px] bg-amber-50 rounded-lg px-3 py-2 space-y-1">
-                <p className="text-amber-700 font-medium">This email already has an account.</p>
-                <p className="text-amber-600">
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signin')}
-                    className="underline font-semibold"
-                  >
-                    Sign in
-                  </button>{' '}
-                  or{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('reset')}
-                    className="underline font-semibold"
-                  >
-                    reset your password
-                  </button>
-                  .
-                </p>
-              </div>
-            ) : error ? (
+            {error ? (
               <p className="text-[13px] text-red-500 bg-red-50 rounded-lg px-3 py-2">{error}</p>
             ) : null}
             {success && (
@@ -200,9 +156,7 @@ export default function LoginPage() {
                 ? '…'
                 : isReset
                   ? 'Send Reset Email'
-                  : isSignup
-                    ? 'Create Account'
-                    : 'Sign In'}
+                  : 'Sign In'}
             </button>
           </form>
 
@@ -217,29 +171,15 @@ export default function LoginPage() {
                 >
                   Forgot password?
                 </button>
-                <p className="text-[13px] text-(--text-secondary)">
-                  Don't have an account?{' '}
-                  <button
-                    type="button"
-                    onClick={() => switchMode('signup')}
-                    className="text-(--purple) font-semibold"
-                  >
-                    Sign up
-                  </button>
-                </p>
+                {role !== 'sales' ? (
+                  <p className="text-[13px] text-(--text-secondary)">
+                    Need an admin account?{' '}
+                    <Link href="/signup" className="text-(--purple) font-semibold">
+                      Create one
+                    </Link>
+                  </p>
+                ) : null}
               </>
-            )}
-            {mode === 'signup' && (
-              <p className="text-[13px] text-(--text-secondary)">
-                Already have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchMode('signin')}
-                  className="text-(--purple) font-semibold"
-                >
-                  Sign in
-                </button>
-              </p>
             )}
             {mode === 'reset' && (
               <button
@@ -254,5 +194,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-(--bg)" />}>
+      <LoginPageInner />
+    </Suspense>
   )
 }

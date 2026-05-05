@@ -2,15 +2,50 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, TouchableOpacity, Pressable, Modal, FlatList, Dimensions, StatusBar } from 'react-native';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { getCarDetails, getMarketStatsForVin, CarDetails, hasDecodedVehicleIdentity, hasMeaningfulCarDetails } from '@/services/vinService';
-import { getInventoryVehicleByVin } from '@/services/inventoryService';
+import { getInventoryVehicleByVin, getSalesContent } from '@vinie/api';
+import type { InventoryVehicle, SalesContent } from '@vinie/types';
+import { requireDb, requireFunctions } from '@/services/firebaseConfig';
 import { useAuth } from '@/context/AuthContext';
 import { Colors } from '@/constants/Colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/context/ThemeContext';
 import { CheckCircle, ChevronLeft, ChevronDown, Pin } from 'lucide-react-native';
 import { getMockResultById } from '@/mocks/mockResults';
-import { getSalesContent, SalesContent } from '@/services/claudeService';
 import { getScannedCarByVin, upsertCarDetails, isVinPinned, togglePinnedVin, getSalesContentByVin, saveSalesContentByVin } from '@/services/scannedCarsStorage';
+
+function inventoryToCarDetails(v: InventoryVehicle): CarDetails {
+    return {
+        featureDataVersion: 0,
+        vin: v.vin,
+        year: v.year,
+        make: v.make,
+        model: v.model,
+        trim: v.trim ?? '',
+        mileage: v.mileage > 0 ? String(v.mileage) : undefined,
+        engine: v.engine ?? 'N/A',
+        horsepower: v.horsepower ?? 'N/A',
+        torque: v.torque ?? 'N/A',
+        transmission: v.transmission ?? 'N/A',
+        drivetrain: v.drivetrain ?? 'N/A',
+        wheelSize: v.wheelSize ?? 'N/A',
+        extColor: v.extColor ?? 'N/A',
+        intColor: v.intColor ?? 'N/A',
+        warranty: v.warranty ?? 'N/A',
+        engineType: '',
+        tankSize: '',
+        fuelGrade: '',
+        mpg: v.mpg ?? 'N/A',
+        marketPrice: v.price > 0 ? '$' + v.price.toLocaleString() : 'N/A',
+        daysInStock: v.daysOnLot ?? 0,
+        similarInStock: 0,
+        similarInArea: 0,
+        imageUrl: v.imageUrl ?? '',
+        features: v.features ?? [],
+        featureCategories: v.featureCategories,
+        similarCars: v.similarCars,
+        marketStats: v.marketStats,
+    };
+}
 
 function getSalesAngle(
     listingPrice: number,
@@ -239,10 +274,10 @@ export default function DetailsScreen() {
 
                 // 1. Dealership inventory (own lot — no MarketCheck cost)
                 const inventoryVehicle = dealershipId
-                    ? await getInventoryVehicleByVin(dealershipId, normalized).catch(() => null)
+                    ? await getInventoryVehicleByVin(requireDb(), dealershipId, normalized).catch(() => null)
                     : null;
                 if (inventoryVehicle && Array.isArray(inventoryVehicle.features)) {
-                    setCar(inventoryVehicle);
+                    setCar(inventoryToCarDetails(inventoryVehicle));
                     const isPinned = await isVinPinned(normalized);
                     setPinned(isPinned);
                     return;
@@ -287,18 +322,30 @@ export default function DetailsScreen() {
 
             // Nothing cached — call AI once, then save the result
             setSalesLoading(true);
-            const specs = {
-                vin: car.vin,
-                year: car.year, make: car.make, model: car.model, trim: car.trim,
-                mileage: car.mileage, engine: car.engine, horsepower: car.horsepower,
-                torque: car.torque, transmission: car.transmission, drivetrain: car.drivetrain,
-                mpg: car.mpg, marketPrice: car.marketPrice, daysInStock: car.daysInStock,
-                extColor: car.extColor, intColor: car.intColor, warranty: car.warranty,
-                features: car.features,
-                marketStats: car.marketStats,
-            };
             try {
-                const content = await getSalesContent(specs);
+                const content = await getSalesContent(requireFunctions(), car.vin, {
+                    id: car.vin,
+                    vin: car.vin,
+                    year: car.year,
+                    make: car.make,
+                    model: car.model,
+                    trim: car.trim,
+                    mileage: 0,
+                    price: 0,
+                    daysOnLot: car.daysInStock,
+                    dealershipId: 'market',
+                    engine: car.engine,
+                    horsepower: car.horsepower,
+                    torque: car.torque,
+                    transmission: car.transmission,
+                    drivetrain: car.drivetrain,
+                    mpg: car.mpg,
+                    extColor: car.extColor,
+                    intColor: car.intColor,
+                    warranty: car.warranty,
+                    features: car.features,
+                    marketStats: car.marketStats,
+                });
                 setSalesContent(content);
                 await saveSalesContentByVin(car.vin, content);
             } catch {
